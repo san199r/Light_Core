@@ -1,0 +1,53 @@
+name: Run Echovita Tools
+
+on:
+  workflow_dispatch:
+    inputs:
+      input_excel:
+        description: 'Path to the input Excel file inside the repository'
+        required: true
+        default: 'Echovita Input.xlsx'
+
+jobs:
+  run-tools:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system dependencies for Chrome
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget gnupg
+          sudo apt-get install -y chromium-browser chromium-driver || true
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run date cleanup tool
+        run: |
+          python Echovita_Dates_Cleanup_Tool_Updated.py "${{ github.workspace }}/${{ inputs.input_excel }}"
+
+      - name: Run family links merge tool
+        run: |
+          python Echovita_Family_Links_Merge_Tool_Excel_Input.py "${{ github.workspace }}/${{ inputs.input_excel }}"
+
+      - name: Run family links browser tool
+        run: |
+          python Echovita_Family_Links_Tool_V2_Excel_Input.py "${{ github.workspace }}/${{ inputs.input_excel }}"
+
+      - name: Upload generated files
+        uses: actions/upload-artifact@v4
+        with:
+          name: echovita-output-files
+          path: |
+            ./*.xlsx
+            ./**/*.xlsx
