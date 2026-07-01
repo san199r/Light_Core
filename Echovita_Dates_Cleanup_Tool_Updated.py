@@ -175,14 +175,18 @@ def clean_workbook(path: str) -> str:
 
 
 def main():
-    # Headless fallback if Tk unavailable
-    if tk is None or filedialog is None:
-        print("GUI file dialog not available. Run with Tkinter or pass a file path as an argument.")
-        if len(sys.argv) < 2:
-            print("Usage: python Echovita_Dates_Cleanup_Tool.py /path/to/workbook.xlsx")
-            sys.exit(2)
+    # Prefer CLI input when provided; avoid Tk on headless/CI runners.
+    if len(sys.argv) >= 2:
         in_path = sys.argv[1]
         root = None
+    elif os.environ.get("CI") == "true" or os.environ.get("GITHUB_ACTIONS") == "true" or not os.environ.get("DISPLAY"):
+        print("GUI file dialog not available in this environment. Pass a file path as an argument.")
+        print("Usage: python Echovita_Dates_Cleanup_Tool_Updated.py /path/to/workbook.xlsx")
+        sys.exit(2)
+    elif tk is None or filedialog is None:
+        print("GUI file dialog not available. Run with Tkinter or pass a file path as an argument.")
+        print("Usage: python Echovita_Dates_Cleanup_Tool_Updated.py /path/to/workbook.xlsx")
+        sys.exit(2)
     else:
         root = tk.Tk()
         root.withdraw()
@@ -204,23 +208,33 @@ def main():
                 print("No file selected. Exiting.")
             sys.exit(0)
 
+    if not os.path.exists(in_path):
+        print(f"Input file not found: {in_path}")
+        sys.exit(2)
+
     try:
         print("Processing file:", in_path)
         out_path = clean_workbook(in_path)
     except Exception as e:
-        if messagebox:
-            messagebox.showerror(
-                "Excel Cleanup Tool",
-                f"Error: {e}",
-                parent=root if 'root' in locals() and root is not None else None,
-            )
+        if messagebox and root is not None and not (os.environ.get("CI") == "true" or os.environ.get("GITHUB_ACTIONS") == "true"):
+            try:
+                messagebox.showerror(
+                    "Excel Cleanup Tool",
+                    f"Error: {e}",
+                    parent=root,
+                )
+            except Exception:
+                print(f"Error: {e}")
         else:
             print(f"Error: {e}")
         sys.exit(1)
 
     msg = f"Cleaned file saved:\n{out_path}"
-    if messagebox and 'root' in locals() and root is not None:
-        messagebox.showinfo("Excel Cleanup Tool", msg, parent=root)
+    if messagebox and root is not None and not (os.environ.get("CI") == "true" or os.environ.get("GITHUB_ACTIONS") == "true"):
+        try:
+            messagebox.showinfo("Excel Cleanup Tool", msg, parent=root)
+        except Exception:
+            pass
     print(msg)
 
 
